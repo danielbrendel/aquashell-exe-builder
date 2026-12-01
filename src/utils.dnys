@@ -1,0 +1,69 @@
+# ADD COMMENTS HERE
+
+function get_shell_path string()
+{
+    local pathvar string;
+    local checkfl bool;
+
+    result "";
+
+    sys {echo %Path%} pathvar;
+    s_tokenize "%pathvar" ";" tokPaths;
+
+    for (i, 0, %tokPaths.count, -inc) {
+		if (%checkfl, -nt, true) {
+			fexists "%tokPaths[%i]\dnyAquaShell.exe" checkfl;
+			if (%checkfl, -eq, true) {
+				result "%tokPaths[%i]";
+			};
+		};
+    };
+
+    s_cleartokens tokPaths;
+};
+
+function get_reshacker_path string()
+{
+	local output string;
+	local curline string;
+	local strpos int;
+	local respath string;
+	
+	result "";
+	
+	array arrRegistryKeys string 2 (
+		"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+		"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+	);
+	
+	set respath <= "";
+
+	for (k, 0, %arrRegistryKeys.length, -inc) {
+		if (%respath, -eq, "") {
+			sys {reg query %arrRegistryKeys[%k] /s /f "Resource Hacker"} output;
+
+			s_tokenize "%output" "%CR%LF" tokLines;
+
+			for (i, 0, %tokLines.count, -inc) {
+				set curline <= "%tokLines[%i]";
+				
+				s_rtrim curline;
+				s_ltrim curline;
+				s_replace curline "    " " "; 
+				
+				s_find "%curline" "InstallLocation" strpos;
+				if (%strpos, -gr, -1) {
+					+= strpos 23;
+					
+					s_substr "%curline" %strpos -1 respath;
+					
+					result "%respath";
+				};
+			};
+
+			s_cleartokens tokLines;
+		};
+	};
+	
+	array_free arrRegistryKeys;
+};

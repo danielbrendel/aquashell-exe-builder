@@ -1,0 +1,151 @@
+# ADD COMMENTS HERE
+
+require "auto";
+require "dialog";
+require "events";
+require "fileio";
+require "forms";
+require "strings";
+
+const FORM_TEXT string <= "AquaShell EXE Builder";
+
+global szScriptPath string;
+global bFrmValid bool;
+global hFrmHandle int;
+
+getscriptpath szScriptPath;
+
+exec "%szScriptPath/src/utils.dnys";
+exec "%szScriptPath/src/builder.dnys";
+#exec "%szScriptPath/src/editor.dnys";
+
+function btnAppFolder_OnClick void()
+{
+    local dlgAppFolderResult string;
+    local bFolderExists bool;
+
+    opendialog %FOS_PICKFOLDERS dlgAppFolderResult;
+
+    dexists "%dlgAppFolderResult" bFolderExists;
+    if (%bFolderExists, -eq, true) {
+        wnd_settextboxtext frmMain txtAppFolder "%dlgAppFolderResult";
+    };
+};
+
+function btnAppIcon_OnClick void()
+{
+    local dlgAppIconResult string;
+    local bFileExists bool;
+
+    opendialog %FOS_FILEMUSTEXIST dlgAppIconResult;
+
+    fexists "%dlgAppIconResult" bFileExists;
+    if (%bFileExists, -eq, true) {
+        wnd_settextboxtext frmMain txtAppIcon "%dlgAppIconResult";
+    };
+};
+
+function btnStartBuild_OnClick void()
+{
+    local bObjectExists bool;
+    local szAppFolder string;
+    local szShellPath string;
+    local szEntrypoint string;
+    local szAppName string;
+    local szAppVersion string;
+    local szAppDescription string;
+    local szAppAuthor string;
+    local szAppCopyright string;
+
+    wnd_gettextboxtext frmMain txtAppFolder szAppFolder;
+    
+    dexists "%szAppFolder" bObjectExists;
+    if (%bObjectExists, -eq, true) {
+        call get_shell_path() => szShellPath;
+        if ("%szShellPath", -nt, "") {
+            wnd_gettextboxtext frmMain txtEntrypoint szEntrypoint;
+            wnd_gettextboxtext frmMain txtAppName szAppName;
+            wnd_gettextboxtext frmMain txtAppVersion szAppVersion;
+            wnd_gettextboxtext frmMain txtAppDescription szAppDescription;
+            wnd_gettextboxtext frmMain txtAppAuthor szAppAuthor;
+            wnd_gettextboxtext frmMain txtAppCopyright szAppCopyright;
+
+            fexists "%szAppFolder\%szEntrypoint" bObjectExists;
+            if (%bObjectExists, -eq, true) {
+                call build_exe("%szAppName", "%szAppVersion", "%szAppFolder", "%szEntrypoint", "%szShellPath", "EventOnUpdateBuildProcessIdentifier") => void;
+            } else {
+                msgbox "Could not find entrypoint script:%CR%LF%CR%LF%szAppFolder\%szEntrypoint" "Error" %MB_ICONERROR 0 void;
+            };
+        } else {
+            msgbox "Could not auto-detect AquaShell folder" "Error" %MB_ICONERROR 0 void;
+        };
+    } else {
+        msgbox "Folder '%szAppFolder' was not found on disk" "Error" %MB_ICONERROR 0 void;
+    };
+};
+
+function Event_OnUpdateBuildProcess string(logline string)
+{
+    wnd_lbadditem frmMain lbBuildLog "%logline";
+    aut_updatewindow %hFrmHandle void;
+};
+
+function CreateWindow void()
+{
+	local wndstyles int;
+
+	bitop "or" (%WS_OVERLAPPED, %WS_SYSMENU, %WS_VISIBLE) wndstyles;
+
+    wnd_spawnform frmMain "%FORM_TEXT" 500 50 632 910 %wndstyles void;
+    wnd_setformcentered frmMain;
+    wnd_setformicon frmMain "%szScriptPath\assets\app.ico";
+
+    wnd_spawnimagebox frmMain imgBanner -10 0 631 100 "%szScriptPath\assets\banner.bmp";
+
+    wnd_spawnbutton frmMain btnAppFolder 20 130 580 40 "Select folder";
+    wnd_spawntextbox frmMain txtAppFolder 20 180 580 20 "";
+    wnd_spawnlabel frmMain lblEntrypoint 20 220 130 25 "Entrypoint script:";
+    wnd_spawntextbox frmMain txtEntrypoint 150 220 450 20 "";
+
+    wnd_spawnimagebox frmMain imgDivisor1 0 250 631 4 "";
+
+    wnd_spawnlabel frmMain lblAppName 20 270 500 30 "App name:";
+    wnd_spawntextbox frmMain txtAppName 20 300 580 20 "";
+    wnd_spawnlabel frmMain lblAppVersion 20 330 500 30 "App version:";
+    wnd_spawntextbox frmMain txtAppVersion 20 360 580 20 "";
+    wnd_spawnlabel frmMain lblAppDescription 20 390 500 30 "App description:";
+    wnd_spawntextbox frmMain txtAppDescription 20 420 580 20 "";
+    wnd_spawnlabel frmMain lblAppAuthor 20 450 500 30 "App author:";
+    wnd_spawntextbox frmMain txtAppAuthor 20 480 580 20 "";
+    wnd_spawnlabel frmMain lblAppCopyright 20 510 500 30 "App copyright:";
+    wnd_spawntextbox frmMain txtAppCopyright 20 540 580 20 "";
+
+    wnd_spawnimagebox frmMain imgDivisor2 0 580 631 4 "";
+
+    wnd_spawntextbox frmMain txtAppIcon 20 602 500 20 "";
+    wnd_spawnbutton frmMain btnAppIcon 520 602 80 20 "Icon";
+
+    wnd_spawnimagebox frmMain imgDivisor3 0 640 631 4 "";
+
+    wnd_spawnbutton frmMain btnStartBuild 20 660 580 40 "Make build";
+    wnd_spawnlistbox frmMain lbBuildLog 20 710 580 150;
+
+    wnd_getcomphandle frmMain "" "" hFrmHandle;
+};
+
+call CreateWindow() => void;
+set bFrmValid <= true;
+
+event.register EventOnUpdateBuildProcessIdentifier 1 false;
+event.add EventOnUpdateBuildProcessIdentifier Event_OnUpdateBuildProcess;
+
+while (%bFrmValid, -eq, true) {
+    wnd_process;
+    wnd_isformvalid frmMain bFrmValid;
+
+    sleep 1;
+};
+
+wnd_freeform frmMain;
+
+event.release EventOnUpdateBuildProcessIdentifier;

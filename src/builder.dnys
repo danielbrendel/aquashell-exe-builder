@@ -1,0 +1,117 @@
+# ADD COMMENTS HERE
+
+function create_sed_file void(appname string, folder string)
+{
+    local exists bool;
+	local hfile int;
+
+    fexists "%folder/%appname.sed" exists;
+    if (%exists, -eq, true) {
+        fremove "%folder/%appname.sed" void;
+    };
+	
+	fopen "%folder/%appname.sed" false hfile;
+	if (%hfile, -nt, %FIO_INVALID_HANDLE) {
+		fwriteline %hfile {[Version]};
+        fwriteline %hfile {Class=IEXPRESS};
+        fwriteline %hfile {SEDVersion=3};
+        fwriteline %hfile {[Options]};
+        fwriteline %hfile {PackagePurpose=InstallApp};
+        fwriteline %hfile {ShowInstallProgramWindow=0};
+        fwriteline %hfile {HideExtractAnimation=1};
+        fwriteline %hfile {UseLongFileName=1};
+        fwriteline %hfile {InsideCompressed=0};
+        fwriteline %hfile {CAB_FixedSize=0};
+        fwriteline %hfile {CAB_ResvCodeSigning=0};
+        fwriteline %hfile {RebootMode=N};
+        fwriteline %hfile {InstallPrompt=%InstallPrompt%};
+        fwriteline %hfile {DisplayLicense=%DisplayLicense%};
+        fwriteline %hfile {FinishMessage=%FinishMessage%};
+        fwriteline %hfile {TargetName=%TargetName%};
+        fwriteline %hfile {FriendlyName=%FriendlyName%};
+        fwriteline %hfile {AppLaunched=%AppLaunched%};
+        fwriteline %hfile {PostInstallCmd=%PostInstallCmd%};
+        fwriteline %hfile {AdminQuietInstCmd=%AdminQuietInstCmd%};
+        fwriteline %hfile {UserQuietInstCmd=%UserQuietInstCmd%};
+        fwriteline %hfile {SourceFiles=SourceFiles};
+        fwriteline %hfile {[Strings]};
+        fwriteline %hfile {InstallPrompt=};
+        fwriteline %hfile {DisplayLicense=};
+        fwriteline %hfile {FinishMessage=};
+        fwriteline %hfile {TargetName=%folder\%appname.exe};
+        fwriteline %hfile {FriendlyName=Compname};
+        fwriteline %hfile {AppLaunched="cmd.exe /c sfxep.bat"};
+        fwriteline %hfile {PostInstallCmd=<None>};
+        fwriteline %hfile {AdminQuietInstCmd=};
+        fwriteline %hfile {UserQuietInstCmd=};
+        fwriteline %hfile {FILE0="sfxep.bat"};
+        fwriteline %hfile {FILE1="app.zip"};
+        fwriteline %hfile {FILE2="aquashell.zip"};
+        fwriteline %hfile {[SourceFiles]};
+        fwriteline %hfile {SourceFiles0=%folder\};
+        fwriteline %hfile {[SourceFiles0]};
+        fwriteline %hfile {%FILE0%=};
+        fwriteline %hfile {%FILE1%=};
+        fwriteline %hfile {%FILE2%=};
+
+		fclose %hfile;
+	};
+};
+
+function create_sfxep_file void(appname string, appver string, entrypoint string, folder string)
+{
+    local exists bool;
+	local hfile int;
+
+    fexists "%folder/sfxep.bat" exists;
+    if (%exists, -eq, true) {
+        fremove "%folder/sfxep.bat" void;
+    };
+	
+	fopen "%folder/sfxep.bat" false hfile;
+	if (%hfile, -nt, %FIO_INVALID_HANDLE) {
+        fwriteline %hfile {@echo off};
+        fwriteline %hfile {cls};
+        fwriteline %hfile {set "APPNAME=%appname"};
+        fwriteline %hfile {set "APPVER=%appver"};
+        fwriteline %hfile {set "WORKDIR=%TEMP%\%APPNAME%_%APPVER%"};
+        fwriteline %hfile {if not exist "%WORKDIR%\" mkdir "%WORKDIR%" && powershell -NoProfile -Command "Expand-Archive -Path '%~dp0app.zip' -DestinationPath '%WORKDIR%' -Force" && powershell -NoProfile -Command "Expand-Archive -Path '%~dp0aquashell.zip' -DestinationPath '%WORKDIR%\aquashell' -Force" && del %WORKDIR%\aquashell.zip};
+        fwriteline %hfile {cd /d "%WORKDIR%"};
+        fwriteline %hfile {start "" %WORKDIR%\aquashell\dnyAquaShell.exe %WORKDIR%\%entrypoint};
+
+		fclose %hfile;
+	};
+};
+
+function cleanup_files void(appname string, folder string)
+{
+    fremove "%folder/%appname.sed" void;
+    fremove "%folder/sfxep.bat" void;
+    fremove "%folder/app.zip" void;
+    fremove "%folder/aquashell.zip" void;
+};
+
+function build_exe void(appname string, appver string, folder string, entrypoint string, shellpath string, evtname string)
+{
+    event.raise %evtname ("Generating SFX executable...") void;
+
+    event.raise %evtname ("Bundling AquaShell...") void;
+    sys {powershell -NoProfile -Command "Compress-Archive -Path '%shellpath\*' -DestinationPath '%folder\aquashell.zip' -Force"};
+
+    event.raise %evtname ("Bundling app content...") void;
+    sys {powershell -NoProfile -Command "Compress-Archive -Path '%folder\*' -DestinationPath '%folder\app.zip' -Force"};
+
+    event.raise %evtname ("Creating SED config...") void;
+    call create_sed_file("%appname", "%folder") => void;
+
+    event.raise %evtname ("Creating SFX entrypoint...") void;
+    call create_sfxep_file("%appname", "%appver", "%entrypoint", "%folder") => void;
+
+    event.raise %evtname ("Making standalone SFX executable...") void;
+    sys {iexpress /N %folder\%appname.sed};
+
+    event.raise %evtname ("Cleaning up artifacts...") void;
+    call cleanup_files("%appname", "%folder") => void;
+
+    event.raise %evtname ("SFX executable created: %folder\%appname.exe") void;
+};
