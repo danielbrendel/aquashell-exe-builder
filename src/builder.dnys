@@ -1,4 +1,4 @@
-# ADD COMMENTS HERE
+# AquaShell EXE Builder SFX builder script file
 
 function create_sed_file void(appname string, folder string)
 {

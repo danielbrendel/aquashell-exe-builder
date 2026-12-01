@@ -1,4 +1,4 @@
-# ADD COMMENTS HERE
+# AquaShell EXE Builder utility script file
 
 function get_shell_path string()
 {

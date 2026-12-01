@@ -1,4 +1,4 @@
-# ADD COMMENTS HERE
+# AquaShell EXE Builder resource editor script file
 
 function create_rc_file void(appname string, appver string, appdesc string, appauthor string, appcopyright string, folder string)
 {
