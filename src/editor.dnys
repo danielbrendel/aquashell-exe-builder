@@ -1,47 +1,16 @@
 # ADD COMMENTS HERE
 
-require "auto";
-require "array";
-require "fileio";
-require "ini";
-require "strings";
-
-global szResHackerPath string;
-global szIniPath string;
-global szIniTarget string;
-global szIniCompanyName string;
-global szIniLegalCopyright string;
-global szIniFileDescription string;
-global szIniProductName string;
-global szIniProductVersion string;
-global szIniIcon string;
-global bObjectExists bool;
-
-
-
-function read_ini_file void()
-{
-    ini_read "%argv[1]" "Meta" "Path" szIniPath;
-    ini_read "%argv[1]" "Meta" "Target" szIniTarget;
-    ini_read "%argv[1]" "Version" "CompanyName" szIniCompanyName;
-    ini_read "%argv[1]" "Version" "LegalCopyright" szIniLegalCopyright;
-    ini_read "%argv[1]" "Version" "FileDescription" szIniFileDescription;
-    ini_read "%argv[1]" "Version" "ProductName" szIniProductName;
-    ini_read "%argv[1]" "Version" "ProductVersion" szIniProductVersion;
-    ini_read "%argv[1]" "Icon" "Icon" szIniIcon;
-};
-
-function create_rc_file void()
+function create_rc_file void(appname string, appver string, appdesc string, appauthor string, appcopyright string, folder string)
 {
     local exists bool;
 	local hfile int;
     
-    fexists "%szIniPath/versioninfo.rc" exists;
+    fexists "%folder/versioninfo.rc" exists;
     if (%exists, -eq, true) {
-        fremove "%szIniPath/versioninfo.rc" void;
+        fremove "%folder/versioninfo.rc" void;
     };
 	
-	fopen "%szIniPath/versioninfo.rc" false hfile;
+	fopen "%folder/versioninfo.rc" false hfile;
 	if (%hfile, -nt, %FIO_INVALID_HANDLE) {
 		fwriteline %hfile {1 VERSIONINFO};
 		fwriteline %hfile {FILEVERSION 1,0,0,0};
@@ -53,14 +22,14 @@ function create_rc_file void()
 		fwriteline %hfile "{";
 		fwriteline %hfile {BLOCK "040904B0"};
         fwriteline %hfile "{";
-        fwriteline %hfile {VALUE "CompanyName", "%szIniCompanyName"};
-        fwriteline %hfile {VALUE "LegalCopyright", "%szIniLegalCopyright"};
-        fwriteline %hfile {VALUE "FileDescription", "%szIniFileDescription"};
-		fwriteline %hfile {VALUE "ProductName", "%szIniProductName"};
-		fwriteline %hfile {VALUE "ProductVersion", "%szIniProductVersion"};
-		fwriteline %hfile {VALUE "FileVersion", "%szIniProductVersion"};
-		fwriteline %hfile {VALUE "InternalName", "%szIniTarget"};
-		fwriteline %hfile {VALUE "OriginalFilename", "%szIniTarget"};
+        fwriteline %hfile {VALUE "CompanyName", "%appauthor"};
+        fwriteline %hfile {VALUE "LegalCopyright", "%appcopyright"};
+        fwriteline %hfile {VALUE "FileDescription", "%appdesc"};
+		fwriteline %hfile {VALUE "ProductName", "%appname"};
+		fwriteline %hfile {VALUE "ProductVersion", "%appver"};
+		fwriteline %hfile {VALUE "FileVersion", "%appver"};
+		fwriteline %hfile {VALUE "InternalName", "%appname.exe"};
+		fwriteline %hfile {VALUE "OriginalFilename", "%appname.exe"};
 		fwriteline %hfile "}";
 		fwriteline %hfile "}";
 		fwriteline %hfile {BLOCK "VarFileInfo"};
@@ -73,40 +42,25 @@ function create_rc_file void()
 	};
 };
 
-call get_reshacker_path() => szResHackerPath;
-if ("%szResHackerPath", -eq, "") {
-    print "Error: Resource Hacker not found on your system!";
-    exit;
+function edit_resources void(appname string, appver string, appdesc string, appauthor string, appcopyright string, appicon string, folder string, reshacker string, evtname string)
+{
+	event.raise %evtname ("Building resource data file...") void;
+	call create_rc_file("%appname", "%appver", "%appdesc", "%appauthor", "%appcopyright", "%folder") => void;
+	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\versioninfo.rc" -save "%folder\versioninfo.res" -action compile} void;
+	
+	event.raise %evtname ("Removing version info...") void;
+	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\%appname.exe" -save "%folder\%appname.exe" -action delete -mask VERSIONINFO,1,1031} void;
+	
+	event.raise %evtname ("Adding new version info...") void;
+	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\%appname.exe" -save "%folder\%appname.exe" -action addoverwrite -res "%folder\versioninfo.res" -mask VERSIONINFO,1,1033} void;
+	
+	event.raise %evtname ("Replacing icon...") void;
+	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\%appname.exe" -save "%folder\%appname.exe" -action addoverwrite -res "%appicon" -mask ICONGROUP,3000,1033} void;
+	
+	event.raise %evtname ("Cleaning up artifacts...") void;
+	
+	fremove "%folder/versioninfo.res" void;
+	fremove "%folder/versioninfo.rc" void;
+	
+	event.raise %evtname ("Successfully modified executable") void;
 };
-
-print "Reading input...";
-call read_ini_file() => void;
-
-dexists "%szIniPath" bObjectExists;
-if (%bObjectExists, -nt, true) {
-	print "Error: Folder %szIniPath does not exist!";
-    exit;
-};
-
-fexists "%szIniPath\%szIniTarget" bObjectExists;
-if (%bObjectExists, -nt, true) {
-	print "Error: File %szIniPath\%szIniTarget does not exist!";
-    exit;
-};
-
-print "Creating artifacts...";
-call create_rc_file() => void;
-sys {start "" /wait "%szResHackerPath\ResourceHacker.exe" -open "%szIniPath\versioninfo.rc" -save "%szIniPath\versioninfo.res" -action compile} void;
-
-print "Modifying executable...";
-
-sys {start "" /wait "%szResHackerPath\ResourceHacker.exe" -open "%szIniPath\%szIniTarget" -save "%szIniPath\%szIniTarget" -action delete -mask VERSIONINFO,1,1031} void;
-sys {start "" /wait "%szResHackerPath\ResourceHacker.exe" -open "%szIniPath\%szIniTarget" -save "%szIniPath\%szIniTarget" -action addoverwrite -res "%szIniPath\versioninfo.res" -mask VERSIONINFO,1,1033} void;
-sys {start "" /wait "%szResHackerPath\ResourceHacker.exe" -open "%szIniPath\%szIniTarget" -save "%szIniPath\%szIniTarget" -action addoverwrite -res "%szIniPath\%szIniIcon" -mask ICONGROUP,3000,1033} void;
-
-print "Cleaning up...";
-
-fremove "%szIniPath/versioninfo.res" void;
-fremove "%szIniPath/versioninfo.rc" void;
-
-print "Done.";
