@@ -48,7 +48,7 @@ function edit_resources void(appname string, appver string, appdesc string, appa
 	call create_rc_file("%appname", "%appver", "%appdesc", "%appauthor", "%appcopyright", "%folder") => void;
 	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\versioninfo.rc" -save "%folder\versioninfo.res" -action compile} void;
 	
-	event.raise %evtname ("Removing version info...") void;
+	event.raise %evtname ("Removing old version info...") void;
 	sys {start "" /wait "%reshacker\ResourceHacker.exe" -open "%folder\%appname.exe" -save "%folder\%appname.exe" -action delete -mask VERSIONINFO,1,1031} void;
 	
 	event.raise %evtname ("Adding new version info...") void;

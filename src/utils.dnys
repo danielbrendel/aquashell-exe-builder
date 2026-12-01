@@ -67,3 +67,28 @@ function get_reshacker_path string()
 	
 	array_free arrRegistryKeys;
 };
+
+function get_current_date_time string()
+{
+	local iTimestamp int;
+	local szDateTime string;
+
+	timestamp iTimestamp;
+	fmtdatetime "%Y-%m-%d %H:%M:%S" %iTimestamp szDateTime;
+
+	result "%szDateTime";
+};
+
+function store_logfile void(folder string, content string)
+{
+	local iTimestamp int;
+	local hLogFile int;
+
+	timestamp iTimestamp;
+
+	fopen "%folder/aquashell_exe_builder_result_%iTimestamp.log" false hLogFile;
+	if (%hLogFile, -nt, %FIO_INVALID_HANDLE) {
+        fwritetext %hLogFile "%content";
+		fclose %hLogFile;
+	};
+};

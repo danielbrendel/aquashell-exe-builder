@@ -1,5 +1,7 @@
 # ADD COMMENTS HERE
 
+hideconsole;
+
 require "array";
 require "auto";
 require "dialog";
@@ -9,10 +11,12 @@ require "forms";
 require "strings";
 
 const FORM_TEXT string <= "AquaShell EXE Builder";
+const PROGRESSBAR_MAXVAL int <= 14;
 
 global szScriptPath string;
 global bFrmValid bool;
 global hFrmHandle int;
+global iProgessbarCounter int;
 
 getscriptpath szScriptPath;
 
@@ -24,12 +28,25 @@ function btnAppFolder_OnClick void()
 {
     local dlgAppFolderResult string;
     local bFolderExists bool;
+    local szAssumedScript string;
+    local bScriptExists bool;
 
     opendialog %FOS_PICKFOLDERS dlgAppFolderResult;
 
     dexists "%dlgAppFolderResult" bFolderExists;
     if (%bFolderExists, -eq, true) {
         wnd_settextboxtext frmMain txtAppFolder "%dlgAppFolderResult";
+
+        set szAssumedScript <= "main.dnys";
+        dexists "%dlgAppFolderResult\src" bFolderExists;
+        if (%bFolderExists, -eq, true) {
+            set szAssumedScript <= "src\%szAssumedScript";
+        };
+
+        fexists "%dlgAppFolderResult\%szAssumedScript" bScriptExists;
+        if (%bScriptExists, -eq, true) {
+            wnd_settextboxtext frmMain txtEntrypoint "%szAssumedScript";
+        };
     };
 };
 
@@ -48,6 +65,7 @@ function btnAppIcon_OnClick void()
 
 function btnStartBuild_OnClick void()
 {
+    local szDateTime string;
     local bObjectExists bool;
     local szAppFolder string;
     local szShellPath string;
@@ -59,7 +77,13 @@ function btnStartBuild_OnClick void()
     local szAppAuthor string;
     local szAppCopyright string;
     local szAppIcon string;
+    local szLogContent string;
 
+    call get_current_date_time() => szDateTime;
+
+    set iProgessbarCounter <= 1;
+
+    wnd_settextboxtext frmMain txtBuildLog "=========== Build started at %szDateTime ===========";
     wnd_gettextboxtext frmMain txtAppFolder szAppFolder;
     
     dexists "%szAppFolder" bObjectExists;
@@ -82,6 +106,12 @@ function btnStartBuild_OnClick void()
                     wnd_gettextboxtext frmMain txtAppIcon szAppIcon;
 
                     call edit_resources("%szAppName", "%szAppVersion", "%szAppDescription", "%szAppAuthor", "%szAppCopyright", "%szAppIcon", "%szAppFolder", "%szResHackerPath", "EventOnUpdateBuildProcessIdentifier") => void;
+
+                    wnd_appendtextboxtext frmMain txtBuildLog "============================================================";
+                    msgbox "Successfully created SFX executable" "Success" %MB_ICONINFORMATION 0 void;
+
+                    wnd_gettextboxtext frmMain txtBuildLog szLogContent;
+                    call store_logfile("%szScriptPath/log", "%szLogContent") => void;
                 } else {
                     msgbox "Could not locate Resource Hacker on your system" "Error" %MB_ICONERROR 0 void;
                 };
@@ -98,7 +128,10 @@ function btnStartBuild_OnClick void()
 
 function Event_OnUpdateBuildProcess string(logline string)
 {
-    wnd_lbadditem frmMain lbBuildLog "%logline";
+    ++ iProgessbarCounter;
+    wnd_setpbposition frmMain pbProgress %iProgessbarCounter;
+
+    wnd_appendtextboxtext frmMain txtBuildLog "%logline";
     aut_updatewindow %hFrmHandle void;
 };
 
@@ -108,7 +141,7 @@ function CreateWindow void()
 
 	bitop "or" (%WS_OVERLAPPED, %WS_SYSMENU, %WS_VISIBLE) wndstyles;
 
-    wnd_spawnform frmMain "%FORM_TEXT" 500 50 632 910 %wndstyles void;
+    wnd_spawnform frmMain "%FORM_TEXT" 500 50 632 900 %wndstyles void;
     wnd_setformcentered frmMain;
     wnd_setformicon frmMain "%szScriptPath\assets\app.ico";
 
@@ -140,13 +173,17 @@ function CreateWindow void()
     wnd_spawnimagebox frmMain imgDivisor3 0 640 631 4 "";
 
     wnd_spawnbutton frmMain btnStartBuild 20 660 580 40 "Make build";
-    wnd_spawnlistbox frmMain lbBuildLog 20 710 580 150;
+    wnd_spawntextbox frmMain txtBuildLog 20 710 580 100 "";
+    wnd_settextboxmultiline frmMain txtBuildLog;
+    wnd_spawnprogressbar frmMain pbProgress 20 820 580 30 %PROGRESSBAR_MAXVAL 0;
 
     wnd_getcomphandle frmMain "" "" hFrmHandle;
 };
 
 call CreateWindow() => void;
+
 set bFrmValid <= true;
+set iProgessbarCounter <= 1;
 
 event.register EventOnUpdateBuildProcessIdentifier 1 false;
 event.add EventOnUpdateBuildProcessIdentifier Event_OnUpdateBuildProcess;
