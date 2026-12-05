@@ -12,10 +12,12 @@ require "strings";
 
 const FORM_TEXT string <= "AquaShell EXE Builder";
 const PROGRESSBAR_MAXVAL int <= 14;
+const PBM_SETPOS int <= 1026;
 
 global szScriptPath string;
 global bFrmValid bool;
 global hFrmHandle int;
+global hPbHandle int;
 global iProgessbarCounter int;
 
 getscriptpath szScriptPath;
@@ -129,7 +131,7 @@ function btnStartBuild_OnClick void()
 function Event_OnUpdateBuildProcess string(logline string)
 {
     ++ iProgessbarCounter;
-    wnd_setpbposition frmMain pbProgress %iProgessbarCounter;
+    aut_sendmessage %hPbHandle %PBM_SETPOS %iProgessbarCounter 0 void;
 
     wnd_appendtextboxtext frmMain txtBuildLog "%logline";
     aut_updatewindow %hFrmHandle void;
@@ -178,12 +180,15 @@ function CreateWindow void()
     wnd_spawnprogressbar frmMain pbProgress 20 820 580 30 %PROGRESSBAR_MAXVAL 0;
 
     wnd_getcomphandle frmMain "" "" hFrmHandle;
+    wnd_getcomphandle frmMain "CProgressbar" pbProgress hPbHandle;
 };
 
 call CreateWindow() => void;
 
 set bFrmValid <= true;
 set iProgessbarCounter <= 1;
+
+aut_sendmessage %hPbHandle %PBM_SETPOS 0 0 void;
 
 event.register EventOnUpdateBuildProcessIdentifier 1 false;
 event.add EventOnUpdateBuildProcessIdentifier Event_OnUpdateBuildProcess;

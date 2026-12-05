@@ -5,12 +5,12 @@ function create_sed_file void(appname string, folder string)
     local exists bool;
 	local hfile int;
 
-    fexists "%folder/%appname.sed" exists;
+    fexists "%folder/sfx_directive.sed" exists;
     if (%exists, -eq, true) {
-        fremove "%folder/%appname.sed" void;
+        fremove "%folder/sfx_directive.sed" void;
     };
 	
-	fopen "%folder/%appname.sed" false hfile;
+	fopen "%folder/sfx_directive.sed" false hfile;
 	if (%hfile, -nt, %FIO_INVALID_HANDLE) {
 		fwriteline %hfile {[Version]};
         fwriteline %hfile {Class=IEXPRESS};
@@ -77,7 +77,7 @@ function create_sfxep_file void(appname string, appver string, entrypoint string
         fwriteline %hfile {set "WORKDIR=%TEMP%\%APPNAME%_%APPVER%"};
         fwriteline %hfile {if not exist "%WORKDIR%\" mkdir "%WORKDIR%" && powershell -NoProfile -Command "Expand-Archive -Path '%~dp0app.zip' -DestinationPath '%WORKDIR%' -Force" && powershell -NoProfile -Command "Expand-Archive -Path '%~dp0aquashell.zip' -DestinationPath '%WORKDIR%\aquashell' -Force" && del %WORKDIR%\aquashell.zip};
         fwriteline %hfile {cd /d "%WORKDIR%"};
-        fwriteline %hfile {start "" %WORKDIR%\aquashell\dnyAquaShell.exe %WORKDIR%\%entrypoint};
+        fwriteline %hfile {start "" "%WORKDIR%\aquashell\dnyAquaShell.exe" "%WORKDIR%\%entrypoint"};
 
 		fclose %hfile;
 	};
@@ -85,7 +85,7 @@ function create_sfxep_file void(appname string, appver string, entrypoint string
 
 function cleanup_files void(appname string, folder string)
 {
-    fremove "%folder/%appname.sed" void;
+    fremove "%folder/sfx_directive.sed" void;
     fremove "%folder/sfxep.bat" void;
     fremove "%folder/app.zip" void;
     fremove "%folder/aquashell.zip" void;
@@ -108,7 +108,7 @@ function build_exe void(appname string, appver string, folder string, entrypoint
     call create_sfxep_file("%appname", "%appver", "%entrypoint", "%folder") => void;
 
     event.raise %evtname ("Making standalone SFX executable...") void;
-    sys {iexpress /N %folder\%appname.sed};
+    sys {pushd "%folder" && iexpress /N sfx_directive.sed && popd};
 
     event.raise %evtname ("Cleaning up artifacts...") void;
     call cleanup_files("%appname", "%folder") => void;
